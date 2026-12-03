@@ -8,6 +8,7 @@
 import type { MonthPlan, PlanRow } from './monthPlan'
 import { nextMonth } from './monthPlan'
 import { isTithe } from './categorize'
+import { round2 } from './util'
 
 /** A salary credited from this day on is the next month's (it is paid at the end of the month before). */
 export const SALARY_FROM_DAY = 20
@@ -46,6 +47,12 @@ export interface MonthEnd {
   saldoFim: number
   rows: MonthEndRow[]
 }
+
+/**
+ * What is left of a planned "still to come": the value the user set less what came into the
+ * category since (`real` now, `base` when it was set). Never more than what was set.
+ */
+export const plannedLeft = (set: number, base: number, real: number) => Math.min(set, Math.max(0, round2(set - (real - base))))
 
 /**
  * The plan with the user's own "still to come" per category (rowKey → value, manual lines included,

@@ -40,7 +40,7 @@ export function Previsao({ ctx }: { ctx: Ctx }) {
   const opts = useMemo(() => ({ salary }), [salary])
   const { txs, lines, manual, plans: appPlans, avgMonths, recurring, periods, send, wise } = useMonthPlans(ctx, inScope, months, opts)
   // "Falta" typed by the user, per month and category: the same figures the month-end box of Painel uses.
-  const mineNow = usePlanned(ctx, months[0]), mineNext = usePlanned(ctx, months[1])
+  const mineNow = usePlanned(ctx, appPlans[0]), mineNext = usePlanned(ctx, appPlans[1])
   const plannedNow = mineNow.planned, plannedNext = mineNext.planned
   const plans = useMemo(() => [applyPlanned(appPlans[0], plannedNow), applyPlanned(appPlans[1], plannedNext)], [appPlans, plannedNow, plannedNext])
   /** Day and month a pending recurring line is expected on: the salary of a month comes at the end of the one before. */

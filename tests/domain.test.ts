@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { categorize, merchantKey, patternMatches } from '../src/domain/categorize'
+import { categorize, merchantKey, patternMatches, storedMerchant } from '../src/domain/categorize'
 import { DEFAULT_BANK_MAP, DEFAULT_CATEGORIES, DEFAULT_RULES } from '../src/domain/defaults'
 import { detectSubscriptions } from '../src/domain/subscriptions'
 import { grossToNet } from '../src/domain/tax'
@@ -45,6 +45,12 @@ describe('category mapping', () => {
     expect(merchantKey('CB CARREFOURMARKET FACT 210926')).toBe('CARREFOURMARKET')
     expect(merchantKey('CB DL*UberRides FACT 070826 (EN BRL 28,98)')).toBe('DL UBERRIDES')
     expect(merchantKey('PIX TRANSF FRANCIS21/09')).toBe('FRANCIS')
+    expect(merchantKey('VIR. VERS WHITE BIRD')).toBe(merchantKey('VIREMENT VERS WHITE BIRD'))
+  })
+  it('rows stored with the old transfer key get the current one; the rest stay', () => {
+    expect(storedMerchant({ merchant: 'VIR VERS WHITE', description: 'VIR. VERS WHITE BIRD' })).toBe('WHITE BIRD')
+    expect(storedMerchant({ merchant: 'VIR VERS LIVRET', description: 'VIR vers LIVRET A' })).toBe('VIR VERS LIVRET')
+    expect(storedMerchant({ merchant: 'NETFLIX', description: 'CB NETFLIX' })).toBe('NETFLIX')
   })
 })
 

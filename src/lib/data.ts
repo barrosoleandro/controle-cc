@@ -2,7 +2,7 @@ import type { ManualLine } from '../domain/monthPlan'
 import { supabase } from './supabase'
 import type { Account, AccountHint, BankMapEntry, Category, Currency, ParseResult, ParsedTransaction, Rule, Transaction } from '../domain/types'
 import { DEFAULT_BANK_MAP, DEFAULT_CATEGORIES, DEFAULT_RULES } from '../domain/defaults'
-import { categorize, merchantKey, ruleMatches, TRANSFER } from '../domain/categorize'
+import { categorize, merchantKey, storedMerchant, ruleMatches, TRANSFER } from '../domain/categorize'
 import { CARD_BILL, matchBillDebits, matchCardPayments, payerOf, type StoredCardStatement, withPaidStatus } from '../domain/cards'
 import { dedupeKey, markDuplicates, sameVendor, withFingerprints } from '../domain/fingerprint'
 import { withAiNote } from '../domain/claudeExchange'
@@ -26,8 +26,12 @@ export interface DashboardPrefs {
   /** Fim do mês: what the user planned is still to come per category, by month (domain/monthEnd). */
   monthEndPlan?: Record<string, MonthEndPlan>
 }
-/** Planned "still to come" per category (rowKey → value ≥ 0, manual lines included), in `currency`. */
-export interface MonthEndPlan { currency: Currency; falta: Record<string, number> }
+/**
+ * Planned "still to come" per category (rowKey → value ≥ 0, manual lines included), in `currency`,
+ * and `real`: what was already in each category when it was set, so what comes in later is taken
+ * off it. Plans saved before `real` existed count from zero, as plans made at the start of a month.
+ */
+export interface MonthEndPlan { currency: Currency; falta: Record<string, number>; real?: Record<string, number> }
 export interface PrevidenciaSaldo {
   suas: number // saldo das suas contribuições
   empresa: number // saldo das contribuições da empresa
@@ -97,7 +101,7 @@ export async function loadAll(): Promise<AppData> {
   ])
   const catName = new Map(categories.map((c) => [c.id, c.name]))
   const accs = accounts.map((a) => ({ ...a, opening_balance: Number(a.opening_balance) }))
-  const txs = transactions.map((t) => ({ ...t, amount: Number(t.amount) }))
+  const txs = transactions.map((t) => ({ ...t, merchant: storedMerchant(t), amount: Number(t.amount) }))
   return {
     accounts: accs,
     categories,

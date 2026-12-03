@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildMonthPlan, type PlanTx } from '../src/domain/monthPlan'
-import { monthEnd, shiftSalary } from '../src/domain/monthEnd'
+import { monthEnd, plannedLeft, shiftSalary } from '../src/domain/monthEnd'
 import { monthEndPrompt, parseMonthEndAnswer, type MonthEndFacts } from '../src/domain/localAi'
 
 const tx = (month: string, categoryName: string, value: number): PlanTx => ({ month, value, kind: value < 0 ? 'expense' : 'income', categoryName })
@@ -96,6 +96,16 @@ describe('falta typed by the user', () => {
     const { applyPlanned } = await import('../src/domain/monthEnd')
     const plan = buildMonthPlan(txs, [{ month: '2026-11', value: -150, kind: 'expense', categoryName: 'Mercado' }], '2026-11', avg)
     expect(applyPlanned(plan, new Map([['expense/Mercado', 200]])).expense[0]).toMatchObject({ manual: 150, falta: 50, previsto: 500 })
+  })
+})
+
+describe('planned value as payments come in', () => {
+  it('goes down with what came in since it was set, never below zero nor above what was set', () => {
+    expect(plannedLeft(1000, 0, 0)).toBe(1000)
+    expect(plannedLeft(1000, 0, 950)).toBe(50) // the rent was paid
+    expect(plannedLeft(1000, 0, 1200)).toBe(0)
+    expect(plannedLeft(300, 500, 600)).toBe(200) // set when 500 was already in
+    expect(plannedLeft(300, 500, 450)).toBe(300) // a refund does not raise it
   })
 })
 
