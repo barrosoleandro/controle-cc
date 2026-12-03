@@ -60,7 +60,7 @@ export function ImportAudit({ ctx }: { ctx: Ctx }) {
       const refs = new Set(data.accounts.map((a) => a.external_ref))
       const out: FileAudit[] = []
       // A folder brings everything in it: only statements are read.
-      for (const f of [...list].filter((x) => /\.(csv|pdf|xlsx)$/i.test(x.name))) {
+      for (const f of [...list].filter((x) => /\.(csv|pdf|xlsx?)$/i.test(x.name))) {
         setBusy(`Conferindo ${f.name}…`)
         const { loadPdf } = await import('../lib/pdf')
         const res = await parseStatement(f.name, new Uint8Array(await f.arrayBuffer()), loadPdf)
@@ -117,7 +117,7 @@ export function ImportAudit({ ctx }: { ctx: Ctx }) {
         <button onClick={() => fileRef.current?.click()} disabled={!!busy}>Auditar com os arquivos</button>
         {canPickFolder && <button onClick={() => dirRef.current?.click()} disabled={!!busy} title="Por exemplo a pasta “processado”, para onde a importação move os extratos">Auditar uma pasta</button>}
         <button onClick={checkTransfers} disabled={!!busy}>Conferir transferências entre contas</button>
-        <input ref={fileRef} type="file" multiple accept=".csv,.pdf,.xlsx" hidden onChange={(e) => { auditFiles(e.target.files); e.target.value = '' }} />
+        <input ref={fileRef} type="file" multiple accept=".csv,.pdf,.xls,.xlsx" hidden onChange={(e) => { auditFiles(e.target.files); e.target.value = '' }} />
         <input ref={dirRef} type="file" multiple hidden onChange={(e) => { auditFiles(e.target.files); e.target.value = '' }} />
       </div>
       {!canPickFolder && <p className="muted" style={{ fontSize: 12 }}>No celular não dá para escolher uma pasta: em “Auditar com os arquivos”, use “Selecionar” no seletor e marque vários extratos de uma vez — ou faça a auditoria de uma pasta no computador.</p>}

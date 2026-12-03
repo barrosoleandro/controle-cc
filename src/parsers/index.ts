@@ -7,6 +7,7 @@ import { looksLikeMillenniumPdf, looksLikeMillenniumReceipt, parseMillenniumPdf 
 import { looksLikeItauCardPdf, parseItauCardPdf } from './itauCardPdf'
 import { looksLikeItauMonthlyPdf, parseItauMonthlyPdf } from './itauMonthlyPdf'
 import { looksLikeItauAccountPdf, parseItauAccountPdf } from './itauAccountPdf'
+import { looksLikeItauAccountXls, parseItauAccountXls } from './itauAccountXls'
 import { looksLikeItauCardBillPdf, parseItauCardBillPdf } from './itauCardBillPdf'
 import { looksLikeCcfPdf, parseCcfPdf } from './ccfPdf'
 import { pdfToRows, rowsToLines, type PdfLoader } from './pdfText'
@@ -48,6 +49,12 @@ export async function parseStatement(fileName: string, bytes: Uint8Array, loadPd
     if (looksLikeItauCardXlsx(rows)) return parseItauCardXlsx(rows)
     throw new Error(`${fileName}: planilha não reconhecida (esperada fatura do cartão Itaú)`)
   }
+  if (/\.xls$/i.test(fileName)) {
+    const { readXls } = await import('./xls') // loaded only for .xls
+    const rows = readXls(bytes)
+    if (looksLikeItauAccountXls(rows)) return parseItauAccountXls(rows)
+    throw new Error(`${fileName}: planilha não reconhecida (esperado extrato da conta corrente Itaú)`)
+  }
   if (/\.csv$/i.test(fileName)) {
     // BCP exports are ISO-8859-1; try UTF-8 first and fall back.
     let text = new TextDecoder('utf-8', { fatal: false }).decode(bytes)
@@ -55,5 +62,5 @@ export async function parseStatement(fileName: string, bytes: Uint8Array, loadPd
     if (looksLikeBcpCsv(text)) return parseBcpCsv(text, fileName.split(/[\\/]/).pop() ?? fileName)
     throw new Error(`${fileName}: layout de CSV não reconhecido`)
   }
-  throw new Error(`${fileName}: só .pdf, .csv e .xlsx são aceitos`)
+  throw new Error(`${fileName}: só .pdf, .csv, .xls e .xlsx são aceitos`)
 }

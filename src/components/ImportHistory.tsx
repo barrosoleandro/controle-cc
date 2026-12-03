@@ -3,7 +3,7 @@ import type { Ctx } from '../App'
 import { listImports, undoImports, type ImportRecord } from '../lib/data'
 
 const SOURCE: Record<string, string> = {
-  bcp_csv: 'BCP (CSV)', bcp_pdf: 'BCP (PDF)', ccf_pdf: 'CCF', itau_pdf: 'Itaú (app)', itau_monthly_pdf: 'Itaú (extrato mensal)',
+  bcp_csv: 'BCP (CSV)', bcp_pdf: 'BCP (PDF)', ccf_pdf: 'CCF', itau_pdf: 'Itaú (app)', itau_xls: 'Itaú (Excel)', itau_monthly_pdf: 'Itaú (extrato mensal)',
   itau_card_xlsx: 'Cartão Itaú (Excel)', itau_card_pdf: 'Cartão Itaú (PDF)', millennium_pdf: 'Millennium',
 }
 
