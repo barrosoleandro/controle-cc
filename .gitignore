@@ -8,6 +8,8 @@ out/
 *.pdf
 *.csv
 *.xlsx
+*.xls
+!tests/fixtures/*.xls
 *.docx
 
 # Supabase CLI local state

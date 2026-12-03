@@ -117,6 +117,7 @@ Local development: `npm install`, copy `.env.example` to `.env.local` and fill i
 ## Known limits (be aware)
 
 - **Itaú "Extrato Mensal"**: the checking account and "Aplic Aut Mais" are read as one balance, as the bank's own totals do: the sweeps between them are left out, the yield counts as income.
+- **Itaú checking account in Excel (.xls)**: only the first sheet is read; "lançamentos futuros" are left out until they are posted.
 - **Itaú credit card**: import each bill (fatura) as PDF or as Excel (.xlsx) to see the real spending; without it only the bill payment is visible (category "Cartão Itaú"). Future instalments ("próximas faturas") are not imported until their own bill.
 - **Transfers to Wise/Revolut/Millennium** are treated as internal. Those accounts are not imported, so money that leaves through them is invisible.
 - **The tax model is simplified** (for comparing scenarios, not payroll-grade). Validate a real offer with a local simulator or an advisor.

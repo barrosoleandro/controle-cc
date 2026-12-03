@@ -14,7 +14,7 @@ import { Icon } from '../components/Icons'
 import { Help } from '../components/Page'
 import { depositsByMonth } from '../domain/fgts'
 
-const SUPPORTED = /\.(csv|pdf|xlsx)$/i
+const SUPPORTED = /\.(csv|pdf|xlsx?)$/i
 // Phone browsers (Safari on iPhone, most on Android) open no folder picker: the button would do nothing there.
 const canPickFolder = typeof window !== 'undefined' && !window.matchMedia('(pointer: coarse)').matches && 'webkitdirectory' in HTMLInputElement.prototype
 
@@ -263,19 +263,19 @@ export function ImportPage({ ctx }: { ctx: Ctx }) {
             <button className="primary" onClick={() => fileRef.current?.click()} disabled={busy}><Icon name="importar" size={16} /> Escolher arquivos</button>
             {canPickFolder && <button onClick={pickFolder} disabled={busy} title={'showDirectoryPicker' in window ? `Depois de importar, os arquivos vão para a subpasta “${DONE_DIR}” da pasta onde estavam` : undefined}><Icon name="pasta" size={16} /> Escolher uma pasta</button>}
           </div>
-          <input ref={fileRef} type="file" multiple accept=".csv,.pdf,.xlsx" onChange={(e) => { onFiles(e.target.files); e.target.value = '' }} disabled={busy} />
+          <input ref={fileRef} type="file" multiple accept=".csv,.pdf,.xls,.xlsx" onChange={(e) => { onFiles(e.target.files); e.target.value = '' }} disabled={busy} />
           <input ref={dirRef} type="file" multiple onChange={(e) => { onFiles(e.target.files); e.target.value = '' }} disabled={busy} />
           <div className="formats">
-            {['BCP · CSV e PDF', 'CCF · PDF', 'Itaú conta · PDF', 'Itaú cartão · PDF e Excel', 'Millennium · PDF'].map((f) => <span key={f} className="badge">{f}</span>)}
+            {['BCP · CSV e PDF', 'CCF · PDF', 'Itaú conta · PDF e Excel', 'Itaú cartão · PDF e Excel', 'Millennium · PDF'].map((f) => <span key={f} className="badge">{f}</span>)}
           </div>
         </div>
         <div style={{ marginTop: 12 }} />
         <Help title="Detalhes sobre a importação">
           <p>Os arquivos são lidos no navegador; só as linhas extraídas vão para a base — os PDFs e CSVs nunca saem do aparelho.</p>
-          <p>Itaú conta: extrato do app ou o Extrato Mensal. Millennium: extrato combinado. Se alguma linha já existir (mesma conta, data, valor e estabelecimento, de qualquer arquivo), o app pergunta o que fazer antes de gravar.</p>
+          <p>Itaú conta: extrato do app, o Extrato Mensal ou o extrato em Excel (.xls) do site; os lançamentos futuros não são importados. Millennium: extrato combinado. Se alguma linha já existir (mesma conta, data, valor e estabelecimento, de qualquer arquivo), o app pergunta o que fazer antes de gravar.</p>
           <p>“Escolher uma pasta” (Chrome e Edge no computador) lê a pasta e as subpastas e, terminada a importação, move cada arquivo que entrou — e os que já tinham sido importados antes, e os holerites — para a subpasta “{DONE_DIR}” da pasta onde ele estava. Os que deram erro ficam onde estão. O navegador pede permissão de escrita na pasta.
             Arquivos escolhidos um a um ou arrastados não podem ser movidos: o navegador não dá acesso à pasta deles.</p>
-          <p>A opção de pasta ignora o que não for CSV, PDF ou XLSX e a própria “{DONE_DIR}”. No iPhone/iPad o Safari não permite
+          <p>A opção de pasta ignora o que não for CSV, PDF ou Excel e a própria “{DONE_DIR}”. No iPhone/iPad o Safari não permite
             selecionar pastas — use a seleção de arquivos, ou faça a importação em massa no computador.</p>
         </Help>
         {(progress || busy) && <div className="loading" style={{ justifyContent: 'flex-start', margin: '12px 0' }}><span className="spinner" />{progress ?? 'Processando…'}</div>}
@@ -283,7 +283,7 @@ export function ImportPage({ ctx }: { ctx: Ctx }) {
         {(skipped.ignored > 0 || skipped.duplicateFiles > 0) && !busy && (
           <p className="muted">
             {skipped.duplicateFiles > 0 && `${skipped.duplicateFiles} arquivo(s) já importados anteriormente foram pulados. `}
-            {skipped.ignored > 0 && `${skipped.ignored} arquivo(s) fora do formato CSV/PDF/XLSX foram ignorados.`}
+            {skipped.ignored > 0 && `${skipped.ignored} arquivo(s) fora do formato CSV/PDF/Excel foram ignorados.`}
           </p>
         )}
         {payslips.length > 0 && !busy && (

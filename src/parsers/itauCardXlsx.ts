@@ -7,9 +7,9 @@ import { unaccent } from '../domain/util'
 export type Cell = string | number | boolean | Date | null | undefined
 
 const clean = (c: Cell) => (c == null ? '' : String(c).replace(/\s+/g, ' ').trim())
-const fold = (c: Cell) => unaccent(clean(c)).toLowerCase()
+export const fold = (c: Cell) => unaccent(clean(c)).toLowerCase()
 
-function isoDate(c: Cell): string | null {
+export function isoDate(c: Cell): string | null {
   if (c instanceof Date && !Number.isNaN(c.getTime())) return c.toISOString().slice(0, 10)
   const s = clean(c)
   let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s)
@@ -18,7 +18,7 @@ function isoDate(c: Cell): string | null {
   return m ? `${m[3]}-${m[2]}-${m[1]}` : null
 }
 
-function num(c: Cell): number | null {
+export function num(c: Cell): number | null {
   if (typeof c === 'number') return round2(c)
   const s = clean(c).replace(/R\$|\s/g, '')
   if (!s) return null
@@ -37,7 +37,7 @@ export function addMonths(iso: string, months: number): string {
 }
 
 /** Itaú checking refs are stored as 7824/007765-0; the card export says Conta 07765-0. */
-function checkingRef(agencia: string, conta: string): string | undefined {
+export function checkingRef(agencia: string, conta: string): string | undefined {
   const m = /^(\d+)-(\d)$/.exec(conta)
   return agencia && m ? `${agencia}/${m[1].padStart(6, '0')}-${m[2]}` : undefined
 }
