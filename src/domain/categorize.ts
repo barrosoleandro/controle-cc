@@ -57,7 +57,7 @@ export function ruleMatches(r: Pick<Rule, 'pattern' | 'bank' | 'sign'>, tx: { de
 /** Short merchant key used for grouping (subscriptions, top merchants). */
 export function merchantKey(description: string): string {
   return norm(description)
-    .replace(/^(CB|PRLV|PRLV SEPA|VIR SEPA|VIREMENT VERS|PIX QRS|PIX TRANSF|DA|PAG BOLETO|\*)\s+/, '')
+    .replace(/^(CB|PRLV|PRLV SEPA|VIR SEPA|VIREMENT VERS|VIR\. VERS|PIX QRS|PIX TRANSF|DA|PAG BOLETO|\*)\s+/, '')
     .replace(/\bFACT \d{6}\b.*$/, '')
     .replace(/\(EN [A-Z]{3} [\d,]+\)/, '')
     .replace(/\d{2}\/\d{2}$/, '')
@@ -68,6 +68,14 @@ export function merchantKey(description: string): string {
     .slice(0, 3)
     .join(' ')
 }
+
+/**
+ * The merchant of a stored row. BCP writes the same transfer as "VIREMENT VERS WHITE BIRD" or
+ * "VIR. VERS WHITE BIRD"; rows imported before both gave one key were stored as "VIR VERS WHITE",
+ * and a recurring payment already made looked like another one.
+ */
+export const storedMerchant = (t: { merchant: string; description: string }) =>
+  (/^VIR VERS /.test(t.merchant ?? '') && /^VIR\. VERS /i.test(t.description) ? merchantKey(t.description) : t.merchant)
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** Substring match that must start at a word boundary (so 'AXA' does not match 'TAXA'). */

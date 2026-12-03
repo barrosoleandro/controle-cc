@@ -1,38 +1,47 @@
 import { useMemo } from 'react'
 import type { Ctx } from '../App'
-import { buildMonthPlan, recurringExpectations, shareOfSalary, steadyIncomes, withExpenseLine } from '../domain/monthPlan'
+import { buildMonthPlan, recurringExpectations, shareOfSalary, steadyIncomes, withExpenseLine, type MonthPlan } from '../domain/monthPlan'
 import { isTithe } from '../domain/categorize'
 import { TITHE_RATE } from '../domain/simulation'
 import { countryOf } from '../domain/countries'
 import { useBrazilSend, WISE, WISE_LINE } from './brazil'
 import { coveredMonth } from '../domain/forecast'
 import { billEffective } from '../domain/forecast'
-import { shiftSalary } from '../domain/monthEnd'
+import { plannedLeft, rowKey, shiftSalary } from '../domain/monthEnd'
 import { last3, today, useExternalized } from './hooks'
 import { round2 } from '../domain/util'
 import { useRecurring } from './recurring'
 
 /**
- * What the user set as still to come in `month`, per category (rowKey → value in the display
- * currency, manual lines included), saved in the account. It wins over every estimate, on the
- * month-end box of Painel and on Previsão alike. `setPlanned(key, null)` goes back to the estimate.
- * Saving throws when it fails, so each screen says so its own way.
+ * What the user set as still to come in the plan's month, per category (rowKey → value in the
+ * display currency, manual lines included), saved in the account, less what came in since it was
+ * set. It wins over every estimate, on the month-end box of Painel and on Previsão alike.
+ * `plan`: the app's own plan of the month, for what is already in. `setPlanned(key, null)` goes
+ * back to the estimate. Saving throws when it fails, so each screen says so its own way.
  */
-export function usePlanned(ctx: Ctx, month: string) {
+export function usePlanned(ctx: Ctx, plan: MonthPlan) {
   const { data, fx, currency } = ctx
+  const { month } = plan
   const saved = data.settings.dashboard?.monthEndPlan?.[month]
-  const planned = useMemo(() => (saved ? new Map(Object.entries(saved.falta).map(([k, v]) =>
-    [k, saved.currency === currency ? v : round2(fx.convert(v, saved.currency, currency, today()))])) : undefined), [saved, currency, fx])
-  async function savePlan(falta: Map<string, number>) {
+  const real = useMemo(() => new Map([...plan.income, ...plan.expense].map((r) => [rowKey(r), r.realizado])), [plan])
+  // As saved, in the display currency: the value set and what was in the category then.
+  const entries = useMemo(() => {
+    const conv = (v: number) => (!saved || saved.currency === currency ? v : round2(fx.convert(v, saved.currency, currency, today())))
+    return new Map(Object.entries(saved?.falta ?? {}).map(([k, v]) => [k, { set: conv(v), base: conv(saved?.real?.[k] ?? 0) }]))
+  }, [saved, currency, fx])
+  const planned = useMemo(() => (saved ? new Map([...entries].map(([k, e]) => [k, plannedLeft(e.set, e.base, real.get(k) ?? 0)])) : undefined), [saved, entries, real])
+  async function save(next: typeof entries) {
     const all = { ...data.settings.dashboard?.monthEndPlan }
-    if (falta.size) all[month] = { currency, falta: Object.fromEntries(falta) }
+    if (next.size) all[month] = { currency, falta: Object.fromEntries([...next].map(([k, e]) => [k, e.set])), real: Object.fromEntries([...next].map(([k, e]) => [k, e.base])) }
     else delete all[month]
     await ctx.patchSettings({ dashboard: { ...data.settings.dashboard, monthEndPlan: all } })
   }
+  const entry = (key: string, v: number) => ({ set: round2(Math.max(0, v)), base: round2(real.get(key) ?? 0) })
+  const savePlan = (falta: Map<string, number>) => save(new Map([...falta].map(([k, v]) => [k, entry(k, v)])))
   const setPlanned = (key: string, v: number | null) => {
-    const next = new Map(planned)
-    if (v === null) next.delete(key); else next.set(key, round2(Math.max(0, v)))
-    return savePlan(next)
+    const next = new Map(entries)
+    if (v === null) next.delete(key); else next.set(key, entry(key, v))
+    return save(next)
   }
   return { planned, savePlan, setPlanned }
 }

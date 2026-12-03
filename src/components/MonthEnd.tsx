@@ -97,7 +97,7 @@ export function MonthEndBox({ ctx, inScope }: { ctx: Ctx; inScope: (accountId: s
   }, [ready, mine, facts]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // What you planned per category for the month, saved in your account: it wins over the estimates.
-  const stored = usePlanned(ctx, cur)
+  const stored = usePlanned(ctx, plan)
   const planned = stored.planned
   const saving = (p: Promise<void>) => { setErro(null); return p.catch((err: Error) => setErro(`Não foi possível salvar o planejado: ${err.message}`)) }
   const savePlan = (falta: Map<string, number>) => saving(stored.savePlan(falta))
@@ -152,7 +152,7 @@ export function MonthEndBox({ ctx, inScope }: { ctx: Ctx; inScope: (accountId: s
           {withAi && <button onClick={() => savePlan(new Map(withAi.rows.map((r) => [r.key, round(r.usado)])))}
             title="Grava o que a IA estimou como o seu planejado em todas as categorias; depois ajuste o que quiser">Usar a estimativa da IA no planejado</button>}
           {nAjustes > 0 && <button onClick={() => savePlan(new Map())}>Desfazer meus ajustes</button>}
-          <span className="muted" style={{ fontSize: 12 }}>Planejado = quanto ainda falta entrar ou sair até o fim do mês (inclui as linhas manuais). Salvo na sua conta, vale só para {monthLabel(cur)}.</span>
+          <span className="muted" style={{ fontSize: 12 }}>Planejado = quanto ainda falta entrar ou sair até o fim do mês (inclui as linhas manuais); diminui sozinho conforme os lançamentos da categoria entram. Salvo na sua conta, vale só para {monthLabel(cur)}.</span>
         </div>
         <div className="scroll"><table>
           <thead><tr><th>Categoria</th><th className="num">Real</th><th className="num">Falta (app)</th>{withAi && <th className="num">Falta (IA)</th>}<th className="num">Planejado</th><th className="num">Fim do mês</th></tr></thead>
