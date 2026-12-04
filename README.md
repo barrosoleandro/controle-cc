@@ -121,7 +121,7 @@ Local development: `npm install`, copy `.env.example` to `.env.local` and fill i
 - **Itaú credit card**: import each bill (fatura) as PDF or as Excel (.xlsx) to see the real spending; without it only the bill payment is visible (category "Cartão Itaú"). Future instalments ("próximas faturas") are not imported until their own bill.
 - **Transfers to Wise/Revolut/Millennium** are treated as internal. Those accounts are not imported, so money that leaves through them is invisible.
 - **The tax model is simplified** (for comparing scenarios, not payroll-grade). Validate a real offer with a local simulator or an advisor.
-- The cost-of-living indexes are assumptions. Edit them in each scenario.
+- The cost-of-living indexes are assumptions and only the starting point: in Simulação → "Gastos no destino" each category can be estimated by the local model, by Claude (download the file, ask Claude, import the answer: format in `src/domain/destination.ts`) or typed by hand.
 - **The Investments screen is not advice.** It lists categories of investment, never specific securities, and its expected
   returns are editable assumptions. Tax notes are the general case and change often; residency between France and Brazil
   changes the outcome. Confirm with a professional before acting.
