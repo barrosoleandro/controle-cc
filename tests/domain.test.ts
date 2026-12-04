@@ -161,3 +161,63 @@ describe('fx', () => {
     expect(fx.eurBrl('2025-12-01')).toBe(6)
   })
 })
+
+describe('spending in the destination, line by line', async () => {
+  const { syncDestino, setLine, applyEstimates, buildCostRequest, costQuery, parseCostAnswer, RENT_LINE, SCHOOL_LINE } = await import('../src/domain/destination')
+  const measured = [
+    { name: 'Moradia', group: 'rent' as const, value: 3700 }, { name: 'Aluguel', group: 'rent' as const, value: 100 },
+    { name: 'Educação', group: 'school' as const, value: 1000 },
+    { name: 'Mercado', group: 'variable' as const, value: 1000 }, { name: 'Restaurantes', group: 'variable' as const, value: 400 },
+    { name: 'Cartão Itaú', group: 'brazil' as const, value: 900 },
+  ]
+  const pt: Scenario = {
+    name: 'PT', country: 'PT', household: { married: true, children: 2 }, grossYear: 100000, partnerGrossYear: 0, otherIncomeMonth: 0,
+    rentMonth: 2500, schoolYear: 18000, baselineVariableMonth: 1400, costOfLivingIndex: 0.75, extraLines: [],
+    savingsReturnPct: 3, inflationPct: 2, years: 1, startingSavings: 0, fxEurBrl: 6, cidade: 'Lisboa',
+  }
+
+  it('starts from the index, with housing and school as one line each and Brazil left out', () => {
+    const s = syncDestino(pt, measured, 'EUR')
+    expect(s.destino!.map((l) => [l.nome, l.atual, l.valor, l.fonte])).toEqual([
+      [RENT_LINE, 3800, 2500, 'indice'], [SCHOOL_LINE, 1000, 1500, 'indice'], ['Mercado', 1000, 750, 'indice'], ['Restaurantes', 400, 300, 'indice'],
+    ])
+    // Same totals as the old model: rent, school/12 and baseline × index.
+    expect(runScenario(s).expenses.total).toBeCloseTo(runScenario(pt).expenses.total, 6)
+  })
+
+  it('keeps estimates when the base moves, and follows the index otherwise; a new country resets', () => {
+    let s = setLine(syncDestino(pt, measured, 'EUR'), 'Mercado', 'EUR', { valor: 900, fonte: 'manual' })
+    s = syncDestino({ ...s, costOfLivingIndex: 0.5 }, measured, 'EUR')
+    expect(s.destino!.find((l) => l.nome === 'Mercado')).toMatchObject({ valor: 900, fonte: 'manual' })
+    expect(s.destino!.find((l) => l.nome === 'Restaurantes')).toMatchObject({ valor: 200, fonte: 'indice' })
+    expect(syncDestino(s, measured, 'EUR', true).destino!.find((l) => l.nome === 'Mercado')).toMatchObject({ valor: 500, fonte: 'indice' })
+    expect(setLine(s, 'Mercado', 'EUR', null).destino!.find((l) => l.nome === 'Mercado')).toMatchObject({ valor: 500, fonte: 'indice' })
+  })
+
+  it('housing and school estimates go to rent and school, and into the result', () => {
+    const s = applyEstimates(syncDestino(pt, measured, 'EUR'), 'EUR', 'claude', [{ nome: RENT_LINE, valorMes: 3000, nota: 'T3 em Cascais' }, { nome: SCHOOL_LINE, valorMes: 2000 }])
+    expect(s).toMatchObject({ rentMonth: 3000, schoolYear: 24000 })
+    expect(s.destino![0]).toMatchObject({ fonte: 'claude', nota: 'T3 em Cascais' })
+    expect(runScenario(s).expenses).toMatchObject({ rent: 3000, school: 2000, variable: 1050 })
+  })
+
+  it('in Brazil the lines are in reais', () => {
+    const s = syncDestino({ ...pt, country: 'BR', costOfLivingIndex: 0.5, rentMonth: 9000, schoolYear: 60000 }, measured, 'BRL')
+    expect(s.destino!.find((l) => l.nome === 'Mercado')).toMatchObject({ atual: 1000, valor: 3000 })
+  })
+
+  it('reads an answer: only lines asked, values not absurd', () => {
+    const q = costQuery(syncDestino(pt, measured, 'EUR'), 'EUR', 'Portugal')
+    expect(q.destino).toMatchObject({ cidade: 'Lisboa', moeda: 'EUR', adultos: 2, filhos: 2 })
+    expect(buildCostRequest(q).linhas).toHaveLength(4)
+    const a = parseCostAnswer(JSON.stringify({ resultados: [
+      { nome: 'Mercado', valorMes: '820,50', nota: 'Continente/Pingo Doce', confianca: 0.7 },
+      { nome: 'Restaurantes', valorMes: 99999 }, { nome: 'Inventada', valorMes: 10 },
+    ], fontes: ['https://idealista.pt'] }), q)
+    expect(a.estimativas).toEqual([{ nome: 'Mercado', valorMes: 821, nota: 'Continente/Pingo Doce', confianca: 0.7 }])
+    expect(a.ignoradas).toEqual(['Restaurantes'])
+    expect(a.fontes).toEqual(['https://idealista.pt'])
+    expect(parseCostAnswer('Aqui está: {"resultados":[{"nome":"Mercado","valorMes":800}]} espero ajudar', q).estimativas).toHaveLength(1)
+    expect(() => parseCostAnswer('{"resultados":[]}', q)).toThrow()
+  })
+})

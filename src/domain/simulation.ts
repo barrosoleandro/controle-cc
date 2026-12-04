@@ -2,6 +2,14 @@ import { grossToNet, type Country, type Household, type NetResult } from './tax'
 
 export interface ExpenseLine { name: string; monthly: number }
 
+export type DestGroup = 'rent' | 'school' | 'variable'
+/**
+ * One line of spending in the destination (domain/destination): today's measured average
+ * (`atual`, EUR/month) and what it costs there (`valor`, destination currency/month), with
+ * who set it — the cost-of-living index, the local model, Claude, or the user.
+ */
+export interface DestLine { nome: string; grupo: DestGroup; atual: number; valor: number; fonte: 'indice' | 'ia' | 'claude' | 'manual'; nota?: string }
+
 export interface Scenario {
   name: string
   country: Country
@@ -21,6 +29,13 @@ export interface Scenario {
   baselineVariableMonth: number
   costOfLivingIndex: number
   extraLines: ExpenseLine[]
+  /** City of the destination, for the estimates ("Lisboa", "Belo Horizonte"). */
+  cidade?: string
+  /**
+   * Spending in the destination line by line. When present it replaces rent, school and
+   * baseline × index; scenarios saved before it existed keep those.
+   */
+  destino?: DestLine[]
   savingsReturnPct: number // nominal annual return on savings
   inflationPct: number
   years: number
@@ -56,11 +71,14 @@ export function runScenario(s: Scenario): ScenarioResult {
   const currency = net.currency
   const toLocal = (eur: number) => (currency === 'BRL' ? eur * s.fxEurBrl : eur)
   const incomeMonth = net.netMonth - car + (partnerNet?.netMonth ?? 0) + s.otherIncomeMonth
-  const variable = toLocal(s.baselineVariableMonth) * s.costOfLivingIndex
+  const lines = s.destino?.length ? s.destino : null
+  const group = (g: DestGroup) => lines!.filter((l) => l.grupo === g).reduce((a, l) => a + l.valor, 0)
+  const rent = lines ? group('rent') : s.rentMonth
+  const variable = lines ? group('variable') : toLocal(s.baselineVariableMonth) * s.costOfLivingIndex
   const extras = s.extraLines.reduce((a, l) => a + l.monthly, 0)
-  const school = s.schoolYear / 12
+  const school = lines ? group('school') : s.schoolYear / 12
   const tithe = Math.max(0, incomeMonth) * TITHE_RATE
-  const total = s.rentMonth + school + variable + extras + tithe
+  const total = rent + school + variable + extras + tithe
   const surplusMonth = incomeMonth - total
   const r = s.savingsReturnPct / 100 / 12
   const inf = s.inflationPct / 100
@@ -72,7 +90,7 @@ export function runScenario(s: Scenario): ScenarioResult {
   }
   return {
     currency, net, partnerNet, incomeMonth, carBenefitMonth: car,
-    expenses: { rent: s.rentMonth, school, variable, extras, tithe, total },
+    expenses: { rent, school, variable, extras, tithe, total },
     surplusMonth, savingsRate: incomeMonth > 0 ? surplusMonth / incomeMonth : 0,
     surplusMonthEur: currency === 'BRL' ? surplusMonth / s.fxEurBrl : surplusMonth,
     projection,

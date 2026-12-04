@@ -13,6 +13,8 @@ import { simulationPrompt } from '../domain/localAi'
 import { isTithe } from '../domain/categorize'
 import { isRescisao } from '../domain/rescisao'
 import { DEFAULT_CONTRACT } from '../domain/payroll'
+import { syncDestino } from '../domain/destination'
+import { DestinationCosts } from '../components/DestinationCosts'
 
 /** Measurement windows offered for the real base, in complete months. */
 const WINDOWS = [3, 6, 12]
@@ -86,6 +88,8 @@ export function Simulation({ ctx }: { ctx: Ctx }) {
   /** Window only partly imported: the averages are real but diluted. */
   const parcial = base.covered > 0 && base.covered < (win ?? 6)
   const lines = base.lines.map((l) => ({ ...l, value: edits[l.name] ?? l.value }))
+  /** The scenario's destination lines from today's lines (with the edits); `reset`: all back to the index. */
+  const withDestino = (sc: Scenario, measured = lines, reset = false) => (win && temBase ? syncDestino(sc, measured, PRESETS[sc.country].currency, reset) : sc)
 
   // The company car on the payslip ("Avantage en nature voiture"), as in the contract on Holerites.
   const carOnPayslip = (data.settings.payroll_contract?.length ? data.settings.payroll_contract : DEFAULT_CONTRACT)
@@ -111,8 +115,8 @@ export function Simulation({ ctx }: { ctx: Ctx }) {
   const janela = (b = base) => `${b.months[0]} a ${b.months.at(-1)}`
 
   /** Puts a measured base (with the user's edits) into the scenario and says what moved. */
-  function aplicarBase(sc: Scenario, rb: RealBase) {
-    const next = applyRealBase(sc, rb)
+  function aplicarBase(sc: Scenario, rb: RealBase, measured: Line[]) {
+    const next = syncDestino(applyRealBase(sc, rb), measured, PRESETS[sc.country].currency)
     const changes = realBaseChanges(sc, next)
     setS(next)
     setAviso(changes.length === 0 ? null
@@ -125,13 +129,13 @@ export function Simulation({ ctx }: { ctx: Ctx }) {
     const b = baseFor(n)
     setWin(n); setEdits({})
     if (b.total <= 0) { setAviso(null); return }
-    aplicarBase(s, realBaseOf(b.lines, {}, b.months))
+    aplicarBase(s, realBaseOf(b.lines, {}, b.months), b.lines)
   }
 
   function editarLinha(name: string, value: number) {
     const e = { ...edits, [name]: value }
     setEdits(e)
-    aplicarBase(s, realBaseOf(base.lines, e, base.months))
+    aplicarBase(s, realBaseOf(base.lines, e, base.months), base.lines.map((l) => ({ ...l, value: e[l.name] ?? l.value })))
   }
 
   const compare = [...saved.filter((x) => x.id !== editingId), { id: 'current', s }].map((x) => ({ ...x, r: runScenario(x.s) }))
@@ -153,7 +157,7 @@ export function Simulation({ ctx }: { ctx: Ctx }) {
       nome: s.name, pais: PRESETS[s.country].label, moeda: r.currency,
       brutoAno: r.net.grossYear, liquidoMes: r.net.netMonth - r.carBenefitMonth, aliquota: r.net.effectiveRate,
       rendaMes: r.incomeMonth, moradia: r.expenses.rent, escola: r.expenses.school, outros: r.expenses.variable,
-      indiceCustoVida: s.costOfLivingIndex, extras: r.expenses.extras, dizimo: r.expenses.tithe,
+      indiceCustoVida: s.costOfLivingIndex, porLinha: !!s.destino?.length, extras: r.expenses.extras, dizimo: r.expenses.tithe,
       sobraMes: r.surplusMonth, taxaPoupanca: r.savingsRate, anos: s.years, poupancaFinalReal: r.projection.at(-1)?.savingsReal ?? 0,
     },
     comparacao: compare.map((c) => {
@@ -208,14 +212,14 @@ export function Simulation({ ctx }: { ctx: Ctx }) {
     <div className="card" style={{ gridColumn: '1/-1' }}>
       <div className="row">
         <strong>Cenário</strong>
-        <select value={editingId ?? ''} onChange={(e) => { const x = saved.find((y) => y.id === e.target.value); setEditingId(x?.id ?? null); setS(x?.s ?? make('FR')); setAviso(null) }}>
+        <select value={editingId ?? ''} onChange={(e) => { const x = saved.find((y) => y.id === e.target.value); setEditingId(x?.id ?? null); setS(withDestino(x?.s ?? make('FR'))); setAviso(null) }}>
           <option value="">(novo)</option>{saved.map((x) => <option key={x.id} value={x.id}>{x.s.name}</option>)}
         </select>
-        {(Object.keys(PRESETS) as Country[]).map((c) => <button key={c} onClick={() => { setEditingId(null); setAviso(null); const n = make(c); setS(win && temBase ? applyRealBase(n, realBaseOf(base.lines, edits, base.months)) : n) }}>{c}</button>)}
+        {(Object.keys(PRESETS) as Country[]).map((c) => <button key={c} onClick={() => { setEditingId(null); setAviso(null); const n = make(c); setS(win && temBase ? withDestino(applyRealBase(n, realBaseOf(base.lines, edits, base.months))) : n) }}>{c}</button>)}
       </div>
       <div className="form">
         <label>Nome<input value={s.name} onChange={(e) => set('name', e.target.value)} /></label>
-        <label>País<select value={s.country} onChange={(e) => { const c = e.target.value as Country; setS({ ...s, country: c, costOfLivingIndex: PRESETS[c].col }) }}>
+        <label>País<select value={s.country} onChange={(e) => { const c = e.target.value as Country; setS(withDestino({ ...s, country: c, costOfLivingIndex: PRESETS[c].col }, lines, true)) }}>
           {(Object.keys(PRESETS) as Country[]).map((c) => <option key={c} value={c}>{PRESETS[c].label}</option>)}</select></label>
         <label>Seu salário bruto / ano ({PRESETS[s.country].currency})<input {...num('grossYear')} step={1000} /></label>
         <label title="Benefício em espécie: entra no bruto para encargos e imposto, mas não é dinheiro recebido. Zere se o contrato não tiver carro e ponha o custo de um carro próprio em Custos extras.">Carro da empresa / mês (benefício em espécie)<input type="number" step={10} value={s.carBenefitMonth ?? 0} onChange={(e) => set('carBenefitMonth', Number(e.target.value))} /></label>
@@ -225,16 +229,20 @@ export function Simulation({ ctx }: { ctx: Ctx }) {
         {s.country === 'PT' && <label className="inline" style={{ alignSelf: 'end' }}><input type="checkbox" checked={!!s.household.ptIfici} onChange={(e) => set('household', { ...s.household, ptIfici: e.target.checked })} />Regime IFICI 20%</label>}
         {s.country === 'CUSTOM' && <label>Alíquota total %<input type="number" value={(s.household.customEffectiveRate ?? 0.35) * 100} onChange={(e) => set('household', { ...s.household, customEffectiveRate: Number(e.target.value) / 100 })} /></label>}
         <label>Outras receitas líquidas / mês<input {...num('otherIncomeMonth')} /></label>
-        <label>Aluguel / mês<input {...num('rentMonth')} step={50} /></label>
-        <label>Escola / ano (todos os filhos)<input {...num('schoolYear')} step={500} /></label>
-        <label>Base de outros gastos (EUR/mês)<input {...num('baselineVariableMonth')} step={50} /></label>
-        <label>Índice de custo de vida<input {...num('costOfLivingIndex')} step={0.05} /></label>
+        {!s.destino?.length && <>
+          <label>Aluguel / mês<input {...num('rentMonth')} step={50} /></label>
+          <label>Escola / ano (todos os filhos)<input {...num('schoolYear')} step={500} /></label>
+          <label>Base de outros gastos (EUR/mês)<input {...num('baselineVariableMonth')} step={50} /></label>
+        </>}
+        <label title={s.destino?.length ? 'Ponto de partida das linhas em “índice” na tabela Gastos no destino' : undefined}>Índice de custo de vida
+          <input type="number" step={0.05} value={s.costOfLivingIndex} onChange={(e) => setS(withDestino({ ...s, costOfLivingIndex: Number(e.target.value) }))} /></label>
         <label>Rendimento da poupança % / ano<input {...num('savingsReturnPct')} step={0.5} /></label>
         <label>Inflação % / ano<input {...num('inflationPct')} step={0.5} /></label>
         <label>Anos<input {...num('years')} min={1} max={40} /></label>
         <label>Poupança inicial (EUR)<input {...num('startingSavings')} step={1000} /></label>
         <label>EUR→BRL<input {...num('fxEurBrl')} step={0.05} /></label>
       </div>
+      {s.destino?.length ? <p className="muted" style={{ fontSize: 12 }}>Aluguel, escola e outros gastos vêm da tabela “Gastos no destino”, abaixo.</p> : null}
       <h4>Custos mensais extras</h4>
       {s.extraLines.map((l, i) => (
         <div className="row" key={i}>
@@ -249,6 +257,12 @@ export function Simulation({ ctx }: { ctx: Ctx }) {
       </div>
     </div>
 
+    {s.destino?.length
+      ? <DestinationCosts s={s} currency={PRESETS[s.country].currency} pais={PRESETS[s.country].label} onChange={setS} />
+      : <div className="card" style={{ gridColumn: '1/-1' }}><h3>Gastos no destino</h3>
+        <p className="muted" style={{ marginBottom: 0 }}>Escolha 3, 6 ou 12 meses em “Sua base real” para montar, linha por linha, quanto os seus gastos de hoje
+          custariam no destino — pelo índice, pela IA local, pelo Claude ou digitando.</p></div>}
+
     <div className="card"><h3>Resultado — {s.name}</h3>
       <table><tbody>
         <tr><td>Bruto / ano{r.carBenefitMonth > 0 && ` (com o carro: ${loc(r.carBenefitMonth * 12)})`}</td><td className="num">{loc(r.net.grossYear)}</td></tr>
@@ -260,7 +274,7 @@ export function Simulation({ ctx }: { ctx: Ctx }) {
         <tr><td>Renda da família / mês</td><td className="num pos">{loc(r.incomeMonth)}</td></tr>
         <tr><td>Aluguel</td><td className="num">{loc(r.expenses.rent)}</td></tr>
         <tr><td>Escola</td><td className="num">{loc(r.expenses.school)}</td></tr>
-        <tr><td>Outros gastos (× {s.costOfLivingIndex})</td><td className="num">{loc(r.expenses.variable)}</td></tr>
+        <tr><td>{s.destino?.length ? 'Outros gastos (linha a linha no destino)' : `Outros gastos (× ${s.costOfLivingIndex})`}</td><td className="num">{loc(r.expenses.variable)}</td></tr>
         <tr><td>Dízimo (10% do líquido do mês)</td><td className="num">{loc(r.expenses.tithe)}</td></tr>
         <tr><td>Custos extras</td><td className="num">{loc(r.expenses.extras)}</td></tr>
         <tr><td><strong>Sobra / mês</strong></td><td className={`num ${r.surplusMonth >= 0 ? 'pos' : 'neg'}`}><strong>{loc(r.surplusMonth)}</strong> · {(r.savingsRate * 100).toFixed(0)}% de taxa de poupança</td></tr>
