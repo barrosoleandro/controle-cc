@@ -81,6 +81,19 @@ export const TAX_PARAMS = {
   },
 }
 
+/** French income tax of a year from the "net imposable" (before the 10% allowance), by the progressive scale. */
+export function frenchIncomeTax(taxable: number, h: Pick<Household, 'married' | 'children'>): { tax: number; parts: number } {
+  const p = TAX_PARAMS.FR
+  const net = taxable - Math.min(taxable * p.proExpensesRate, p.proExpensesCap)
+  const baseParts = h.married ? 2 : 1
+  const childParts = h.children <= 2 ? h.children * 0.5 : 1 + (h.children - 2)
+  const parts = baseParts + childParts
+  const taxWith = progressive(net / parts, p.brackets) * parts
+  const taxBase = progressive(net / baseParts, p.brackets) * baseParts
+  const cap = (childParts * 2) * p.halfPartCap
+  return { tax: Math.max(taxWith, taxBase - cap), parts }
+}
+
 export function grossToNet(country: Country, grossYear: number, h: Household): NetResult {
   const notes: string[] = []
   let social = 0
@@ -92,14 +105,9 @@ export function grossToNet(country: Country, grossYear: number, h: Household): N
     social = grossYear * p.employeeSocialRate
     const netSocial = grossYear - social
     const taxable = netSocial + grossYear * p.nonDeductibleCsg
-    const net = taxable - Math.min(taxable * p.proExpensesRate, p.proExpensesCap)
-    const baseParts = h.married ? 2 : 1
-    const childParts = h.children <= 2 ? h.children * 0.5 : 1 + (h.children - 2)
-    const parts = baseParts + childParts
-    const taxWith = progressive(net / parts, p.brackets) * parts
-    const taxBase = progressive(net / baseParts, p.brackets) * baseParts
-    const cap = (childParts * 2) * p.halfPartCap
-    incomeTax = Math.max(taxWith, taxBase - cap)
+    const fr = frenchIncomeTax(taxable, h)
+    const parts = fr.parts
+    incomeTax = fr.tax
     notes.push(`${parts} parts fiscales; quotient familial capped at ${p.halfPartCap} €/half-part`)
   } else if (country === 'PT') {
     const p = TAX_PARAMS.PT

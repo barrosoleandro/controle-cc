@@ -16,6 +16,7 @@ import { today } from '../lib/hooks'
 import { looksLikePayslip, parsePayslipRows, type PayCurrency } from '../parsers/payslipPdf'
 import { looksLikeUsPayStatement, parseUsStatements, usPayslipsByMonth } from '../parsers/usPayStatementPdf'
 import { Help } from '../components/Page'
+import { PayTaxSim } from '../components/PayTaxSim'
 
 const eur = money('EUR', 2)
 const f = (n: number | null | undefined) => (n === null || n === undefined ? '' : eur(n))
@@ -176,6 +177,8 @@ export function Payslips({ ctx }: { ctx: Ctx }) {
         </>}
         {!list.length && <p>Nenhum holerite ainda — importe seus bulletins de paie ou os Pay Statements dos EUA (PDF).</p>}
       </div>
+
+      {euros.length > 0 && <PayTaxSim list={euros} />}
 
       <PayEvolution ctx={ctx} list={euros} />
 
